@@ -14,8 +14,8 @@ def main():
     primes = [n for n in range(1, 101) if is_prime(n)]
     with open("primes.csv", "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["prime"])
-        writer.writerows((p,) for p in primes)
+        writer.writerow(["id", "prime"])
+        writer.writerows((i, p) for i, p in enumerate(primes, start=1))
     print(primes)
 
 
