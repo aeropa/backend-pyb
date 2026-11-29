@@ -1,3 +1,6 @@
+import csv
+
+
 def is_prime(n):
     if n < 2:
         return False
@@ -9,6 +12,10 @@ def is_prime(n):
 
 def main():
     primes = [n for n in range(1, 101) if is_prime(n)]
+    with open("primes.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["prime"])
+        writer.writerows((p,) for p in primes)
     print(primes)
 
 
