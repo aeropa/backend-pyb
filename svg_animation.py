@@ -35,19 +35,24 @@ BAR_COUNT = 14
 BAR_WIDTH = 24
 BAR_GAP = 18
 BAR_BASE = 590
+BAR_STAGGER = 0.11
 BAR_HEIGHTS = [
     round(30 + 32 * abs(math.sin(index * 0.85)), 1) for index in range(BAR_COUNT)
 ]
 
 
-def _fmt(value):
-    return f"{value:.1f}".rstrip("0").rstrip(".")
+def _fmt(value, precision=1):
+    return f"{value:.{precision}f}".rstrip("0").rstrip(".")
 
 
 def _header(mode):
+    label = "SMIL" if mode == "smil" else "CSS"
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
         f'viewBox="0 0 {WIDTH} {HEIGHT}" font-family="Helvetica, Arial, sans-serif">',
+        f"<title>SVG Animation - {label}</title>",
+        f"<desc>An animated sun, orbiting planets, a travelling dot and equalizer "
+        f"bars rendered with {label}.</desc>",
         "<defs>",
         '<radialGradient id="bg" cx="50%" cy="42%" r="75%">',
         '<stop offset="0%" stop-color="#0b1b33"/>',
@@ -62,15 +67,18 @@ def _header(mode):
         parts.append("<style><![CDATA[" + _css() + "]]></style>")
     parts.append("</defs>")
     parts.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="url(#bg)"/>')
-    label = "SMIL" if mode == "smil" else "CSS"
     parts.append(
-        f'<text x="{WIDTH / 2}" y="40" text-anchor="middle" font-size="24" '
+        f'<text x="{_fmt(WIDTH / 2)}" y="40" text-anchor="middle" font-size="24" '
         f'font-weight="bold" fill="#e8f1ff">SVG Animation - {label}</text>'
     )
     return parts
 
 
 def _css():
+    orbit_rules = "\n".join(
+        f".orbit-{index} {{ animation-duration: {_fmt(duration)}s; }}"
+        for index, (_, _, _, duration) in enumerate(ORBITS)
+    )
     return f"""
 .sun-glow {{
   transform-box: fill-box;
@@ -80,17 +88,14 @@ def _css():
 .sun-core {{
   transform-box: fill-box;
   transform-origin: center;
-  animation: sun-pulse 2.4s ease-in-out infinite,
-             sun-color 2.4s ease-in-out infinite;
+  animation: sun-pulse 2.4s ease-in-out infinite;
 }}
 .orbit {{
   transform-box: view-box;
   transform-origin: {CX}px {CY}px;
   animation: spin 12s linear infinite;
 }}
-.orbit-0 {{ animation-duration: 8s; }}
-.orbit-1 {{ animation-duration: 12s; }}
-.orbit-2 {{ animation-duration: 16s; }}
+{orbit_rules}
 .planet {{
   transform-box: fill-box;
   transform-origin: center;
@@ -116,10 +121,6 @@ def _css():
 @keyframes sun-pulse {{
   0%, 100% {{ transform: scale(1); }}
   50% {{ transform: scale(1.16); }}
-}}
-@keyframes sun-color {{
-  0%, 100% {{ fill: #ff9f1c; }}
-  50% {{ fill: #ffd166; }}
 }}
 @keyframes spin {{
   from {{ transform: rotate(0deg); }}
@@ -157,9 +158,7 @@ def _sun(mode):
         parts.append(
             f'<circle cx="{CX}" cy="{CY}" r="46" fill="url(#sun)">'
             '<animate attributeName="r" values="46;53;46" dur="2.4s" '
-            'repeatCount="indefinite"/>'
-            '<animate attributeName="fill" values="#ff9f1c;#ffd166;#ff9f1c" '
-            'dur="2.4s" repeatCount="indefinite"/></circle>'
+            'repeatCount="indefinite"/></circle>'
         )
     else:
         parts.append(
@@ -224,36 +223,39 @@ def _bars(mode):
         color = COLORS[index % len(COLORS)]
         if mode == "smil":
             low = round(height * 0.25, 1)
+            begin = _fmt(index * BAR_STAGGER, precision=2)
             parts.append(
                 f'<rect x="{_fmt(x)}" y="{_fmt(BAR_BASE - height)}" '
                 f'width="{BAR_WIDTH}" height="{_fmt(height)}" rx="4" '
                 f'fill="{color}">'
                 f'<animate attributeName="height" values="{_fmt(low)};{_fmt(height)};'
-                f'{_fmt(low)}" dur="1.6s" begin="-{_fmt(index * 0.11)}s" '
+                f'{_fmt(low)}" dur="1.6s" begin="-{begin}s" '
                 'repeatCount="indefinite"/>'
                 f'<animate attributeName="y" '
                 f'values="{_fmt(BAR_BASE - low)};{_fmt(BAR_BASE - height)};'
-                f'{_fmt(BAR_BASE - low)}" dur="1.6s" begin="-{_fmt(index * 0.11)}s" '
+                f'{_fmt(BAR_BASE - low)}" dur="1.6s" begin="-{begin}s" '
                 'repeatCount="indefinite"/></rect>'
             )
         else:
-            delay = index * 0.11
+            delay = _fmt(index * BAR_STAGGER, precision=2)
             parts.append(
                 f'<rect class="bar" x="{_fmt(x)}" y="{_fmt(BAR_BASE - height)}" '
                 f'width="{BAR_WIDTH}" height="{_fmt(height)}" rx="4" '
-                f'fill="{color}" style="animation-delay:-{_fmt(delay)}s"/>'
+                f'fill="{color}" style="animation-delay:-{delay}s"/>'
             )
     return parts
 
 
 def build_svg(mode, path):
+    if mode not in ("smil", "css"):
+        raise ValueError(f"unknown animation mode: {mode!r}")
     parts = _header(mode)
     parts.extend(_sun(mode))
     parts.extend(_orbits(mode))
     parts.extend(_traveler(mode))
     parts.extend(_bars(mode))
     parts.append("</svg>")
-    with open(path, "w") as handle:
+    with open(path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(parts) + "\n")
 
 
